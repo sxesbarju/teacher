@@ -161,7 +161,9 @@ function extras(p) {
     p.upload.append(el("small", "", "Send photos of your paper (up to 5 pages)"), p.file, sendPhoto);
     p.view = el("button", "viewpdf", "View question paper");
     p.view.onclick = () => viewPaper(p);
-    p.node.append(p.due, p.view, p.box, p.upload, p.said);
+    p.photos = el("button", "viewpdf");
+    p.photos.onclick = () => viewPhotos(p);
+    p.node.append(p.due, p.view, p.photos, p.box, p.upload, p.said);
   }
   const n = statusOf(p), left = deadline ? daysTo(deadline) : null, r = reviews[p.id];
   p.due.hidden = n !== 0 || left === null;
@@ -174,6 +176,8 @@ function extras(p) {
   const sent = photos[p.id];
   p.said.textContent = n === 3 && r ? (r.ok ? "Approved" : "Correction requested: " + r.note) : n <= 1 && sent ? `Photos sent: ${sent.pages}` : "";
   if ((n === 3 || n === 4) && !person.hasPin && (own || leads())) p.said.textContent = p.said.textContent || "Ask the office for a PIN to view this paper.";
+  p.photos.hidden = !own || !person.hasPin || !sent;
+  p.photos.textContent = `View photos (${sent?.pages || 0})`;
   showHistory(p, log[p.id]);
 }
 function soon() {
@@ -304,3 +308,39 @@ function closePaper() { viewing++; $("pdfView").hidden = true; $("pdfPages").rep
 $("pdfClose").onclick = closePaper;
 $("change").addEventListener("click", closePaper);
 $("pdfView").oncontextmenu = e => e.preventDefault();
+async function viewPhotos(p) {
+  const turn = ++viewing, pages = $("pdfPages"), count = photos[p.id]?.pages || 0;
+  $("pdfTitle").textContent = `${p.cls}: ${p.subject}`;
+  pages.replaceChildren(el("p", "", "Opening…"));
+  $("pdfView").hidden = false;
+  try {
+    const items = [];
+    for (let n = 0; n < count; n++) {
+      const r = await fetch(`/api/status?photo=${p.id}&part=${n}`, { cache: "no-store", headers: authHeaders() });
+      if (!r.ok) throw new Error();
+      const item = el("figure"), img = el("img"), remove = el("button", "", "Remove this photo");
+      img.src = (await r.json()).data;
+      img.alt = "Page " + (n + 1);
+      remove.hidden = statusOf(p) > 1;
+      remove.onclick = () => {
+        if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = "Tap again to remove"; return; }
+        removePhoto(p, n);
+      };
+      item.append(img, remove);
+      items.push(item);
+    }
+    if (turn === viewing) pages.replaceChildren(...items);
+  } catch {
+    if (turn === viewing) pages.replaceChildren(el("p", "", "The photos could not be opened. Try again."));
+  }
+}
+async function removePhoto(p, page) {
+  $("pdfPages").querySelectorAll("button").forEach(b => b.disabled = true);
+  try {
+    const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "removephoto", id: p.id, by: chosen, pin: auth.pin, exam, page }) });
+    const json = await r.json();
+    if (!r.ok) throw new Error(json.error);
+    if (json.pages) { photos[p.id].pages = json.pages; viewPhotos(p); } else closePaper();
+    await load();
+  } catch (e) { $("pdfPages").prepend(el("p", "", e.message || "Not removed. Try again.")); }
+}

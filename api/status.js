@@ -44,6 +44,12 @@ async function read(req, res) {
   // Question papers are shown only to names protected by a PIN.
   const allowed = id => !!pins[name] && [3, 4].includes(papers[id]?.s) && (roles[name] !== "Teacher" || papers[id].teacher === name);
   const pdfs = Object.fromEntries(Object.entries(await parsed("sxes:pdfs:" + exam)).filter(([id]) => allowed(id)));
+  if (req.query?.photo) {
+    const id = String(req.query.photo), page = Number(req.query.part);
+    const meta = JSON.parse((await redis(token, "HGET", "sxes:photos:" + exam, id)) || "{}");
+    if (!pins[name] || papers[id]?.teacher !== name || !Number.isInteger(page) || page < 0 || page >= (meta.pages || 0)) return res.status(403).json({ error: "You cannot view this photo." });
+    return res.status(200).json({ data: await redis(token, "GET", `sxes:photo:${exam}:${id}:${page}`) });
+  }
   const wanted = req.query?.pdf;
   if (wanted) {
     const part = Number(req.query.part);
@@ -77,6 +83,23 @@ async function write(req, res) {
     await run("HSET", "sxes:review:" + current, id, JSON.stringify(review));
     return res.status(200).json(review);
   }
+  if (type === "removephoto") {
+    if (!(await run("HGET", "sxes:pins", by))) return res.status(403).json({ error: "Ask the office for a PIN to remove photos." });
+    if ((row.s || 0) > 1) return res.status(409).json({ error: "Typing has started, so photos cannot be removed." });
+    const meta = JSON.parse((await run("HGET", "sxes:photos:" + current, id)) || "{}");
+    if (!Number.isInteger(page) || page < 0 || page >= (meta.pages || 0)) return res.status(400).json({ error: "Photo not found." });
+    const key = n => `sxes:photo:${current}:${id}:${n}`;
+    for (let n = page; n < meta.pages - 1; n++) await run("SET", key(n), await run("GET", key(n + 1)), "EX", 7776000);
+    await run("DEL", key(meta.pages - 1));
+    meta.pages -= 1;
+    if (meta.pages) await run("HSET", "sxes:photos:" + current, id, JSON.stringify(meta));
+    else {
+      await run("HDEL", "sxes:photos:" + current, id);
+      // If only the photos had marked it received, it goes back to not received.
+      if (row.s === 1 && row.fromPhoto) await run("HSET", paperKey(current), id, JSON.stringify({ ...row, s: 0, fromPhoto: false }));
+    }
+    return res.status(200).json({ pages: meta.pages });
+  }
   if (type !== "photo" || ![0, 1, undefined].includes(row.s) || ![0, 1, 2, 3, 4].includes(page) ||
       typeof image !== "string" || image.length > 600000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))
     return res.status(400).json({ error: "This photo cannot be sent." });
@@ -91,7 +114,7 @@ async function write(req, res) {
   // The first photo of a paper marks it as received.
   if (!row.s) {
     const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kathmandu" });
-    await run("HSET", paperKey(current), id, JSON.stringify({ ...row, s: 1, date }));
+    await run("HSET", paperKey(current), id, JSON.stringify({ ...row, s: 1, date, fromPhoto: true }));
     const events = JSON.parse((await run("HGET", "sxes:log:" + current, id)) || "[]");
     await run("HSET", "sxes:log:" + current, id, JSON.stringify([...events, { s: 1, at: meta.at }].slice(-20)));
   }

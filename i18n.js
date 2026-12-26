@@ -18,6 +18,7 @@
     "Holiday calendar": "बिदा क्यालेन्डर", "Today": "आज", "Tomorrow": "भोलि", "School holiday": "विद्यालय बिदा", "Prithvi Jayanti": "पृथ्वी जयन्ती", "Maghe Sankranti": "माघे संक्रान्ति", "Classes resume": "कक्षा पुनः सञ्चालन", "Result day": "नतिजा प्रकाशन",
     "Enter your PIN": "आफ्नो PIN हाल्नुहोस्", "Sign in": "प्रवेश गर्नुहोस्", "Cancel": "रद्द गर्नुहोस्", "View question paper": "प्रश्नपत्र हेर्नुहोस्", "Close": "बन्द गर्नुहोस्",
     "Ask the office for a PIN to view this paper.": "यो प्रश्नपत्र हेर्न कार्यालयबाट PIN लिनुहोस्।",
+    "Remove this photo": "यो फोटो हटाउनुहोस्", "Tap again to remove": "हटाउन फेरि थिच्नुहोस्",
     "History": "इतिहास", "Photo sent": "फोटो पठाइयो", "Send photos": "फोटो पठाउनुहोस्", "Send photos of your paper (up to 5 pages)": "आफ्नो प्रश्नपत्रको फोटो पठाउनुहोस् (बढीमा ५ पाना)", "Wrong PIN": "PIN मिलेन", "Ask the office to set your PIN.": "आफ्नो PIN का लागि कार्यालयमा भन्नुहोस्।",
     "Approve": "स्वीकृत", "Approved": "स्वीकृत भयो", "Needs correction": "सच्याउनुपर्ने", "Overdue": "म्याद नाघ्यो", "Due today": "आज अन्तिम दिन",
     "Today’s papers": "आजका प्रश्नपत्र", "Tomorrow’s papers": "भोलिका प्रश्नपत्र", "Next exam day": "अर्को परीक्षा दिन",
@@ -26,7 +27,7 @@
   const rules = [
     [/^(\d+) of (\d+) papers ready$/, "$2 मध्ये $1 प्रश्नपत्र तयार"], [/^(\d+)\/(\d+) ready$/, "$1/$2 तयार"],
     [/^Given (\d+) of (\d+)$/, "$2 मध्ये $1 बुझाइयो"], [/^(\d+) days left to submit$/, "बुझाउन $1 दिन बाँकी"],
-    [/^in (\d+) days$/, "$1 दिनपछि"], [/^(\d+) not ready$/, "$1 तयार छैन"], [/^Welcome, (.*)$/, "स्वागत छ, $1"], [/^Papers for (.*)$/, "$1 का प्रश्नपत्र"],
+    [/^View photos \((\d+)\)$/, "फोटो हेर्नुहोस् ($1)"], [/^in (\d+) days$/, "$1 दिनपछि"], [/^(\d+) not ready$/, "$1 तयार छैन"], [/^Welcome, (.*)$/, "स्वागत छ, $1"], [/^Papers for (.*)$/, "$1 का प्रश्नपत्र"],
     [/^You have (\d+) subject papers?\.$/, "तपाईंका $1 विषयका प्रश्नपत्र छन्।"], [/^Correction requested: (.*)$/, "सच्याउन पठाइयो: $1"]
   ];
   const convert = s => words[s] ?? rules.reduce((out, [re, to]) => out === s && re.test(s) ? s.replace(re, to) : out, s);
