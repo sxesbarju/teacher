@@ -54,14 +54,15 @@ function arrange() {
 }
 function paint() {
   const names = [...new Set(Object.values(data).map(d => d.teacher).filter(Boolean))].sort();
+  if (myName && !names.includes(myName)) names.push(myName); // someone with no papers yet
   $("fT").replaceChildren(new Option("All teachers", ""), ...names.map(n => new Option(n, n)));
-  const teacher = names.includes(myName) ? myName : "";
+  const teacher = myName;
   $("fT").value = teacher;
   const words = $("q").value.trim().toLowerCase();
   const mine = papers.filter(p => !teacher || data[p.id]?.teacher === teacher);
   papers.forEach(p => {
     const d = data[p.id] || {}, n = statusOf(p);
-    p.node.className = "card paper s" + n;
+    p.node.className = "card paper s" + n + (p.node.classList.contains("saved") ? " saved" : "");
     p.badge.textContent = ST[n];
     p.info.textContent = [d.teacher, d.date && "Updated " + d.date].filter(Boolean).join(", ");
     p.steps.hidden = n === 5;
@@ -87,5 +88,28 @@ function paint() {
     t.count.textContent = `${r}/${total} ready`;
     t.tile.setAttribute("aria-pressed", view.cls === t.cls);
   });
+  if ($("people")) report();
   $("msg").textContent = shown().length ? "" : "No papers match. Tap a selected card again or clear the search.";
+}
+// Report: who has given their papers and who has not.
+function report() {
+  const names = [...new Set(papers.map(p => data[p.id]?.teacher || ""))];
+  const rows = names.map(name => {
+    const list = papers.filter(p => (data[p.id]?.teacher || "") === name && statusOf(p) !== 5);
+    return { name, list, pending: list.filter(p => statusOf(p) === 0) };
+  }).filter(r => r.list.length).sort((a, b) => b.pending.length - a.pending.length);
+  const all = rows.flatMap(r => r.list), waiting = rows.flatMap(r => r.pending).length;
+  $("given").textContent = all.length - waiting;
+  $("notGiven").textContent = waiting;
+  $("people").replaceChildren(...rows.map((r, i) => {
+    const card = el("article", "card person " + (r.pending.length ? "late" : "done")), bar = el("div", "bar"), fill = el("i");
+    card.style.setProperty("--i", i);
+    fill.style.width = (r.list.length - r.pending.length) * 100 / r.list.length + "%";
+    bar.append(fill);
+    card.append(el("strong", "", r.name || "No teacher chosen"), el("small", "", `Given ${r.list.length - r.pending.length} of ${r.list.length}`), bar);
+    const tags = el("div", "tags");
+    r.list.forEach(p => tags.append(el("span", statusOf(p) === 0 ? "no" : "yes", `${statusOf(p) === 0 ? "✗" : "✓"} ${p.cls}: ${p.subject}`)));
+    card.append(tags);
+    return card;
+  }));
 }
