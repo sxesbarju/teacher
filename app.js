@@ -121,3 +121,16 @@ function applyExam(name) {
   document.body.classList.toggle("noroutine", other);
   if (other && view.byDate) { view.byDate = false; arrange(); }
 }
+// Dated history of one paper, in Nepal time.
+function showHistory(p, events) {
+  if (!p.history) {
+    p.history = el("details", "history");
+    p.list = el("ul");
+    p.history.append(el("summary", "", "History"), p.list);
+    p.node.append(p.history);
+  }
+  p.history.hidden = !events?.length;
+  const when = at => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kathmandu" });
+  p.list.replaceChildren(...(events || []).map(e => el("li", "", `${e.s === "photo" ? "Photo sent" : ST[e.s]}: ${when(e.at)}`)));
+}
+const dayName = date => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

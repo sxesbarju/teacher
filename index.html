@@ -4,11 +4,14 @@
 <meta name="robots" content="noindex">
 <title>Teacher portal | Shobha Xenial English School</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="icon" href="logo.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="teacher.css"></head><body>
-<header><div class="wrap brand"><span class="crest" aria-hidden="true">SX<img src="logo.png" alt="" onerror="this.remove()"></span><div><h1>Shobha Xenial English School</h1><p>Barju Gaupalika-6, Chimadi, Sunsari</p><p>Teacher portal: <span id="exam"></span></p></div></div></header>
+<link rel="icon" href="logo.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0e1f4d"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="teacher.css"></head><body>
+<header><div class="wrap brand"><button id="lang" class="lang">नेपाली</button><span class="crest" aria-hidden="true">SX<img src="logo.png" alt="" onerror="this.remove()"></span><div><h1>Shobha Xenial English School</h1><p>Barju Gaupalika-6, Chimadi, Sunsari</p><p>Teacher portal: <span id="exam"></span></p></div></div></header>
 <main class="wrap">
 <section id="picker" class="card picker" hidden><h2>Select your name</h2><small id="pickHint"></small><div id="names" class="names"></div></section>
 <div id="app" hidden><div class="welcome"><h2 id="hello"></h2><div><button id="scope"></button><button id="change">Change name</button></div></div>
+<div id="soon" class="card soon"></div>
+<div id="results" class="card results" hidden></div>
+<details id="calendar" class="card calendar" hidden><summary><b>Holiday calendar</b> <span id="nextEvent"></span></summary><ul id="calendarList"></ul></details>
 <div class="card hero"><div class="ring" id="ring"><b id="pct"></b></div><div class="text"><strong id="sum"></strong><small id="who"></small><small id="time"></small></div><div><span id="days"></span><small id="daysText"></small></div></div>
 <div class="chips" id="stats"></div>
 <div class="tiles" id="classes"></div>
@@ -19,5 +22,5 @@
 </main>
 <div id="pop" class="pop" role="dialog" aria-modal="true" aria-labelledby="popName" hidden><div class="card"><span class="crest" aria-hidden="true">SX<img src="logo.png" alt="" onerror="this.remove()"></span><small>Welcome</small><h2 id="popName"></h2><p id="popInfo"></p><button id="go">See my status</button></div></div>
 <footer>Question paper status system</footer>
-<script src="data.js"></script><script src="app.js"></script><script src="main.js"></script>
+<script src="data.js"></script><script src="app.js"></script><script src="main.js"></script><script src="i18n.js"></script>
 </body></html>
