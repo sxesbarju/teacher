@@ -10,7 +10,7 @@
   const words = {
     "Select your name": "आफ्नो नाम छान्नुहोस्", "Tap your name to continue.": "अगाडि बढ्न आफ्नो नाममा थिच्नुहोस्।",
     "Principal": "प्रधानाध्यापक", "Vice Principal": "सहायक प्रधानाध्यापक", "Coordinator": "संयोजक", "Teacher": "शिक्षक",
-    "Welcome": "स्वागत छ", "See my status": "मेरो स्थिति हेर्नुहोस्", "View all subjects": "सबै विषय हेर्नुहोस्", "View my subjects": "मेरा विषय हेर्नुहोस्", "Change name": "नाम बदल्नुहोस्",
+    "Welcome": "स्वागत छ", "See my status": "मेरो स्थिति हेर्नुहोस्", "View all subjects": "सबै विषय हेर्नुहोस्", "View my subjects": "मेरा विषय हेर्नुहोस्", "Change teacher": "शिक्षक बदल्नुहोस्",
     "Not received": "प्राप्त भएको छैन", "Received": "प्राप्त भयो", "Typing": "टाइप हुँदैछ", "Checking": "जाँच हुँदैछ", "Ready": "तयार", "Not needed": "आवश्यक छैन",
     "All classes": "सबै कक्षा", "Any status": "सबै स्थिति", "By class": "कक्षा अनुसार", "By exam day": "परीक्षा दिन अनुसार", "Whole school": "सम्पूर्ण विद्यालय",
     "Who has given papers": "कसले प्रश्नपत्र बुझाए", "papers given": "प्रश्नपत्र बुझाइएको", "not given": "बुझाउन बाँकी",

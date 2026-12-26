@@ -134,3 +134,18 @@ function showHistory(p, events) {
   p.list.replaceChildren(...(events || []).map(e => el("li", "", `${e.s === "photo" ? "Photo sent" : ST[e.s]}: ${when(e.at)}`)));
 }
 const dayName = date => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+(() => {
+  const header = document.querySelector("header");
+  // Two different limits stop the header from flickering between sizes.
+  addEventListener("scroll", () => {
+    if (scrollY > 80) header.classList.add("small");
+    else if (scrollY < 10) header.classList.remove("small");
+  }, { passive: true });
+  // A website may hide the browser's tabs only after a tap, using full screen.
+  if (!document.documentElement.requestFullscreen || matchMedia("(display-mode: standalone)").matches) return;
+  const button = el("button", "full", "⛶");
+  button.setAttribute("aria-label", "Full screen");
+  button.title = "Full screen";
+  button.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+  header.querySelector(".wrap").append(button);
+})();
