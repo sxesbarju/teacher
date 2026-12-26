@@ -5,10 +5,10 @@ const CLASSES = ["Nursery","LKG","UKG","Class 1","Class 2","Class 3","Class 4","
 const DAYS = ["22 Poush, Wed","23 Poush, Thu","24 Poush, Fri","25 Poush, Sat","28 Poush, Tue","29 Poush, Wed","30 Poush, Thu"];
 const A = ["English","Nepali","Math"];
 const up = s => ["English + Grammar","Nepali + Byakaran","Math","Science",s,"Computer"];
-const ROUTINE = [
-  [...A,"English (Oral)","Math (Oral)","Nepali (Oral)","Homework"],
-  [...A,"Science","English (Oral) + Nepali (Oral)","Math (Oral) + Science (Oral) + Social (Oral)","Homework"],
-  [...A,"Science","Social","Drawing","Homework"],
+const ROUTINE = [ // null = no written paper that day
+  [...A,null,null,null,null],
+  [...A,"Science",null,null,null],
+  [...A,"Science","Social","Drawing",null],
   ...Array(5).fill([...up("Serophero"),"G.K. + Conversation"]),
   [...up("Samajik"),"Health"]
 ];

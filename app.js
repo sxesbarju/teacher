@@ -11,9 +11,10 @@ function toggle(key, value) { view[key] = view[key] === value ? "" : value; pain
 function build(extend) {
   CLASSES.forEach((cls, c) => {
     ROUTINE[c].forEach((subject, i) => {
+      if (!subject) return;
       const p = { id: `c${c}-d${i}`, cls, subject, day: i, node: el("article", "card paper"), info: el("small"), badge: el("span", "badge"), steps: el("div", "steps") };
       for (let n = 0; n < 4; n++) p.steps.append(el("i"));
-      p.node.append(el("strong", "", `${subject}`), el("small", "", `${cls}, exam on ${DAYS[i]}`), p.info, p.badge, p.steps);
+      p.node.append(el("strong", "", `${subject}`), el("small", "", cls), el("small", "when", `Exam on ${DAYS[i]}`), p.info, p.badge, p.steps);
       if (extend) extend(p);
       papers.push(p);
     });
@@ -93,7 +94,7 @@ function paint() {
 }
 // Report: who has given their papers and who has not.
 function report() {
-  const names = [...new Set(papers.map(p => data[p.id]?.teacher || ""))];
+  const names = [...new Set(papers.map(p => data[p.id]?.teacher).filter(Boolean))];
   const rows = names.map(name => {
     const list = papers.filter(p => (data[p.id]?.teacher || "") === name && statusOf(p) !== 5);
     return { name, list, pending: list.filter(p => statusOf(p) === 0) };
@@ -106,10 +107,17 @@ function report() {
     card.style.setProperty("--i", i);
     fill.style.width = (r.list.length - r.pending.length) * 100 / r.list.length + "%";
     bar.append(fill);
-    card.append(el("strong", "", r.name || "No teacher chosen"), el("small", "", `Given ${r.list.length - r.pending.length} of ${r.list.length}`), bar);
+    card.append(el("strong", "", r.name), el("small", "", `Given ${r.list.length - r.pending.length} of ${r.list.length}`), bar);
     const tags = el("div", "tags");
     r.list.forEach(p => tags.append(el("span", statusOf(p) === 0 ? "no" : "yes", `${statusOf(p) === 0 ? "✗" : "✓"} ${p.cls}: ${p.subject}`)));
     card.append(tags);
     return card;
   }));
+}
+// The dates in data.js belong to one exam only, so hide them for any other.
+function applyExam(name) {
+  $("exam").textContent = name;
+  const other = name !== EXAM;
+  document.body.classList.toggle("noroutine", other);
+  if (other && view.byDate) { view.byDate = false; arrange(); }
 }

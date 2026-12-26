@@ -75,3 +75,6 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;padding:0 16px calc(9
 @keyframes slide{from{opacity:0;transform:translateX(-24px)}}
 @keyframes grow{from{transform:scaleX(0)}}
 .name small{font-size:.75rem}
+.crest{position:relative;overflow:hidden}
+.crest img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.noroutine :is(.when,.seg,.hero>div:last-child){display:none}

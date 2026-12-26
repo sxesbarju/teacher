@@ -1,4 +1,8 @@
 build();
+const TITLES = /^(?:(?:mr|mrs|ms|miss|dr|sir|madam|smt|shri|sri|er|prof)(?:\.\s*|\s+)|(?:श्रीमती|श्री|सुश्री|डा\.|डॉ\.)\s*)+/i;
+const initial = name => Array.from(name.replace(TITLES, "") || name)[0].toUpperCase();
+const remember = name => { try { name ? localStorage.setItem("me", name) : localStorage.removeItem("me"); } catch {} };
+const remembered = () => { try { return localStorage.getItem("me"); } catch { return null; } };
 const ROLES = ["Principal", "Vice Principal", "Coordinator", "Teacher"];
 let chosen = null, person = null, people = [], loaded = false, popTimer; // chosen: null = still picking
 const leads = () => person.role !== "Teacher"; // these roles see the whole school
@@ -26,6 +30,7 @@ function closePop() {
 function welcome(who) {
   person = who;
   chosen = who.name;
+  remember(chosen);
   openApp();
   const count = papers.filter(p => data[p.id]?.teacher === chosen).length;
   $("popName").textContent = chosen;
@@ -41,14 +46,14 @@ function showPicker() {
   $("pickHint").textContent = people.length ? "Tap your name to continue." : "The admin has not added any names yet.";
   $("names").replaceChildren(...people.map(who => {
     const b = el("button", "name");
-    b.append(el("b", "", Array.from(who.name)[0].toUpperCase()), el("span", "", who.name), el("small", "", who.role));
+    b.append(el("b", "", initial(who.name)), el("span", "", who.name), el("small", "", who.role));
     b.onclick = () => welcome(who);
     return b;
   }));
   $("msg").textContent = "";
 }
 $("go").onclick = closePop;
-$("change").onclick = showPicker;
+$("change").onclick = () => { remember(""); showPicker(); };
 $("scope").onclick = () => showScope(myName ? "" : chosen);
 async function load() {
   try {
@@ -56,10 +61,13 @@ async function load() {
     if (!r.ok) throw new Error();
     const result = await r.json();
     data = result.papers;
+    applyExam(result.exam);
     people = result.people.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
     $("time").textContent = "Checked at " + new Date().toLocaleTimeString();
     const me = chosen && people.find(p => p.name === chosen);
-    if (!loaded || !me) showPicker();
+    const saved = !loaded && people.find(p => p.name === remembered());
+    if (saved) { person = saved; chosen = saved.name; openApp(); $("msg").textContent = ""; }
+    else if (!loaded || !me) showPicker();
     else {
       const changed = person.role !== me.role;
       person = me;
