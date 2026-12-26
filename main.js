@@ -1,8 +1,10 @@
 build();
 const TITLES = /^(?:(?:mr|mrs|ms|miss|md|mohd|dr|sir|madam|smt|shri|sri|er|prof)(?:\.\s*|\s+)|(?:श्रीमती|श्री|सुश्री|डा\.|डॉ\.)\s*)+/i;
 const initial = name => Array.from(name.replace(TITLES, "") || name)[0].toUpperCase();
-const remember = name => { try { name ? localStorage.setItem("me", name) : localStorage.removeItem("me"); } catch {} };
-const remembered = () => { try { return localStorage.getItem("me"); } catch { return null; } };
+let auth = null; // name and PIN, kept on this device until Change teacher
+try { auth = JSON.parse(localStorage.getItem("auth")); } catch {}
+const keep = () => { try { auth ? localStorage.setItem("auth", JSON.stringify(auth)) : localStorage.removeItem("auth"); } catch {} };
+const authHeaders = () => auth ? { "x-name": encodeURIComponent(auth.name), "x-pin": auth.pin } : {};
 const ROLES = ["Principal", "Vice Principal", "Coordinator", "Teacher"];
 let chosen = null, person = null, people = [], loaded = false, popTimer; // chosen: null = still picking
 const leads = () => person.role !== "Teacher"; // these roles see the whole school
@@ -30,7 +32,6 @@ function closePop() {
 function welcome(who) {
   person = who;
   chosen = who.name;
-  remember(chosen);
   openApp();
   const count = papers.filter(p => data[p.id]?.teacher === chosen).length;
   $("popName").textContent = chosen;
@@ -47,37 +48,70 @@ function showPicker() {
   $("names").replaceChildren(...people.map(who => {
     const b = el("button", "name");
     b.append(el("b", "", initial(who.name)), el("span", "", who.name), el("small", "", who.role));
-    b.onclick = () => welcome(who);
+    b.onclick = () => who.hasPin ? askPin(who) : signInOpen(who);
     return b;
   }));
   $("msg").textContent = "";
 }
 $("go").onclick = closePop;
-$("change").onclick = () => { remember(""); showPicker(); };
+$("change").onclick = () => { auth = null; keep(); data = {}; pdfs = {}; showPicker(); };
+let asked = null;
+async function signInOpen(who) {
+  auth = { name: who.name, pin: "" };
+  const problem = await load();
+  if (problem === "") { keep(); welcome(people.find(p => p.name === who.name)); }
+  else { auth = null; $("msg").textContent = problem || "Could not connect. Try again."; }
+}
+function askPin(who) {
+  asked = who;
+  $("pinName").textContent = who.name;
+  $("pinError").textContent = "";
+  $("pinInput").value = "";
+  $("pinBox").hidden = false;
+  $("pinInput").focus();
+}
+$("pinCancel").onclick = () => { $("pinBox").hidden = true; };
+$("pinForm").onsubmit = async e => {
+  e.preventDefault();
+  auth = { name: asked.name, pin: $("pinInput").value };
+  const problem = await load();
+  if (problem !== "") { auth = null; $("pinError").textContent = problem || "Could not connect. Try again."; return; }
+  keep();
+  $("pinBox").hidden = true;
+  welcome(people.find(p => p.name === auth.name));
+};
 $("scope").onclick = () => showScope(myName ? "" : chosen);
+// Returns "" when signed in, otherwise the reason.
 async function load() {
   try {
-    const r = await fetch("/api/status", { cache: "no-store" });
+    const r = await fetch("/api/status", { cache: "no-store", headers: authHeaders() });
     if (!r.ok) throw new Error();
     const result = await r.json();
-    data = result.papers;
     applyExam(result.exam);
-    ({ reviews, deadline, exam, photos, log } = result);
+    exam = result.exam;
+    people = result.people.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.replace(TITLES, "").localeCompare(b.name.replace(TITLES, "")));
+    if (!result.signedIn) {
+      // A changed or removed PIN signs the device out.
+      if (result.error && loaded && chosen) { auth = null; keep(); }
+      if (!loaded || chosen || !auth) showPicker();
+      if (result.error) $("msg").textContent = result.error;
+      loaded = true;
+      return result.error || "Sign in";
+    }
+    data = result.papers;
+    ({ reviews, deadline, photos, log, pdfs } = result);
     dates = { marks: result.marks, result: result.result };
     showCalendar(result.calendar);
     applySubjects(result.subjects);
-    people = result.people.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.replace(TITLES, "").localeCompare(b.name.replace(TITLES, "")));
     $("time").textContent = "Checked at " + new Date().toLocaleTimeString();
-    const me = chosen && people.find(p => p.name === chosen);
-    const saved = !loaded && people.find(p => p.name === remembered());
-    if (saved) { person = saved; chosen = saved.name; openApp(); $("msg").textContent = ""; }
-    else if (!loaded || !me) showPicker();
-    else {
-      const changed = person.role !== me.role;
-      person = me;
-      if (changed) openApp(); else paint();
-    }
+    $("msg").textContent = "";
+    const me = people.find(p => p.name === auth.name);
+    const changed = !chosen || person.role !== me.role;
+    person = me;
+    chosen = me.name;
+    if (changed) openApp(); else paint();
     loaded = true;
+    return "";
   } catch {
     $("msg").textContent = "Statuses could not load. Check your internet connection.";
   }
@@ -91,13 +125,12 @@ const DATES = ["2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09", "2027-01-
 const nepalToday = () => new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kathmandu" }));
 const daysTo = date => Math.round((new Date(date) - nepalToday()) / 864e5);
 async function send(p, ok) {
-  const note = p.note.value.trim(), pin = p.pin.value;
+  const note = p.note.value.trim();
   if (!ok && !note) { p.note.hidden = false; p.note.focus(); p.said.textContent = "Write what is wrong, then tap Needs correction again."; return; }
   try {
-    const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "review", id: p.id, by: chosen, pin, ok, note, exam }) });
+    const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "review", id: p.id, by: chosen, pin: auth.pin, ok, note, exam }) });
     const json = await r.json();
     if (!r.ok) { p.said.textContent = json.error; return; }
-    rememberPin(pin);
     reviews[p.id] = json;
     p.note.value = "";
     p.note.hidden = true;
@@ -116,11 +149,6 @@ function extras(p) {
     p.note.hidden = true;
     yes.onclick = () => send(p, true);
     no.onclick = () => send(p, false);
-    p.pin = el("input");
-    p.pin.type = "password";
-    p.pin.inputMode = "numeric";
-    p.pin.maxLength = 8;
-    p.pin.placeholder = "Your PIN";
     p.box.append(yes, no, p.note);
     p.file = el("input");
     p.file.type = "file";
@@ -131,7 +159,9 @@ function extras(p) {
     sendPhoto.onclick = () => upload(p, sendPhoto);
     p.upload = el("div", "check");
     p.upload.append(el("small", "", "Send photos of your paper (up to 5 pages)"), p.file, sendPhoto);
-    p.node.append(p.due, p.pin, p.box, p.upload, p.said);
+    p.view = el("button", "viewpdf", "View question paper");
+    p.view.onclick = () => viewPaper(p);
+    p.node.append(p.due, p.view, p.box, p.upload, p.said);
   }
   const n = statusOf(p), left = deadline ? daysTo(deadline) : null, r = reviews[p.id];
   p.due.hidden = n !== 0 || left === null;
@@ -140,10 +170,10 @@ function extras(p) {
   p.box.hidden = n !== 3 || !chosen || data[p.id]?.teacher !== chosen;
   const own = !!chosen && data[p.id]?.teacher === chosen;
   p.upload.hidden = !own || n > 1;
-  p.pin.hidden = !own || !(n <= 1 || n === 3);
-  if (!p.pin.value) p.pin.value = savedPin();
+  p.view.hidden = !pdfs[p.id] || (n !== 3 && n !== 4);
   const sent = photos[p.id];
   p.said.textContent = n === 3 && r ? (r.ok ? "Approved" : "Correction requested: " + r.note) : n <= 1 && sent ? `Photos sent: ${sent.pages}` : "";
+  if ((n === 3 || n === 4) && !person.hasPin && (own || leads())) p.said.textContent = p.said.textContent || "Ask the office for a PIN to view this paper.";
   showHistory(p, log[p.id]);
 }
 function soon() {
@@ -168,8 +198,6 @@ const paintBase = paint;
 paint = () => { paintBase(); papers.forEach(extras); soon(); };
 
 let photos = {}, log = {};
-const savedPin = () => { try { return sessionStorage.getItem("pin:" + chosen) || ""; } catch { return ""; } };
-const rememberPin = pin => { try { sessionStorage.setItem("pin:" + chosen, pin); } catch {} };
 // Makes each photo small enough to send, while keeping the writing readable.
 async function shrink(file) {
   const bitmap = await createImageBitmap(file);
@@ -184,19 +212,19 @@ async function shrink(file) {
   throw new Error("This photo is too large.");
 }
 async function upload(p, button) {
-  const files = [...p.file.files], pin = p.pin.value;
+  const files = [...p.file.files];
   if (!files.length || files.length > 5) { p.said.textContent = "Choose 1 to 5 photos."; return; }
   button.disabled = true;
   try {
     for (let page = 0; page < files.length; page++) {
       p.said.textContent = `Sending page ${page + 1} of ${files.length}`;
       const image = await shrink(files[page]);
-      const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "photo", id: p.id, by: chosen, pin, exam, page, image }) });
+      const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "photo", id: p.id, by: chosen, pin: auth.pin, exam, page, image }) });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error);
       photos[p.id] = json;
+      if (!statusOf(p)) data[p.id] = { ...data[p.id], s: 1 };
     }
-    rememberPin(pin);
     p.file.value = "";
     paint();
   } catch (e) { p.said.textContent = e.message || "Not sent. Try again."; }
@@ -227,3 +255,52 @@ function showCalendar(list = []) {
   }));
   $("nextEvent").textContent = coming.length ? coming[0].name : "";
 }
+
+// The paper is drawn as pictures, with the viewer's name across it. There is no file link to download.
+let pdfs = {}, viewing = 0;
+const CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const loadPdfJs = () => window.pdfjsLib ? Promise.resolve() : new Promise((done, fail) => {
+  const script = el("script");
+  script.src = CDN + "pdf.min.js";
+  script.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + "pdf.worker.min.js"; done(); };
+  script.onerror = () => { script.remove(); fail(new Error()); };
+  document.head.append(script);
+});
+async function viewPaper(p) {
+  const turn = ++viewing, pages = $("pdfPages");
+  $("pdfTitle").textContent = `${p.cls}: ${p.subject}`;
+  pages.replaceChildren(el("p", "", "Opening…"));
+  $("pdfView").hidden = false;
+  try {
+    let text = "";
+    for (let part = 0; part < pdfs[p.id].parts; part++) {
+      const r = await fetch(`/api/status?pdf=${p.id}&part=${part}`, { cache: "no-store", headers: authHeaders() });
+      if (!r.ok) throw new Error();
+      text += (await r.json()).data;
+    }
+    await loadPdfJs();
+    const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(text), c => c.charCodeAt(0)), isEvalSupported: false }).promise;
+    if (turn !== viewing) return;
+    pages.replaceChildren();
+    for (let n = 1; n <= doc.numPages && turn === viewing; n++) {
+      const page = await doc.getPage(n), view = page.getViewport({ scale: 1400 / page.getViewport({ scale: 1 }).width });
+      const canvas = el("canvas"), ctx = canvas.getContext("2d");
+      canvas.width = view.width;
+      canvas.height = view.height;
+      pages.append(canvas);
+      await page.render({ canvasContext: ctx, viewport: view }).promise;
+      ctx.font = "bold 56px sans-serif";
+      ctx.fillStyle = "rgba(20,39,78,.14)";
+      ctx.textAlign = "center";
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-Math.PI / 5);
+      for (let y = -600; y <= 600; y += 400) ctx.fillText(chosen, 0, y);
+    }
+  } catch {
+    if (turn === viewing) pages.replaceChildren(el("p", "", "The paper could not be opened. Try again."));
+  }
+}
+function closePaper() { viewing++; $("pdfView").hidden = true; $("pdfPages").replaceChildren(); }
+$("pdfClose").onclick = closePaper;
+$("change").addEventListener("click", closePaper);
+$("pdfView").oncontextmenu = e => e.preventDefault();

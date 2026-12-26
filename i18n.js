@@ -16,6 +16,8 @@
     "Who has given papers": "कसले प्रश्नपत्र बुझाए", "papers given": "प्रश्नपत्र बुझाइएको", "not given": "बुझाउन बाँकी",
     "days to submit marks": "दिन बाँकी: अंक बुझाउन", "days to result day": "दिन बाँकी: नतिजा प्रकाशन हुन", "Submit marks today": "आज अंक बुझाउनुहोस्", "Result day is today": "आज नतिजा प्रकाशन हुने दिन हो", "Marks date has passed": "अंक बुझाउने मिति नाघ्यो", "Results are published": "नतिजा प्रकाशित भयो",
     "Holiday calendar": "बिदा क्यालेन्डर", "Today": "आज", "Tomorrow": "भोलि", "School holiday": "विद्यालय बिदा", "Prithvi Jayanti": "पृथ्वी जयन्ती", "Maghe Sankranti": "माघे संक्रान्ति", "Classes resume": "कक्षा पुनः सञ्चालन", "Result day": "नतिजा प्रकाशन",
+    "Enter your PIN": "आफ्नो PIN हाल्नुहोस्", "Sign in": "प्रवेश गर्नुहोस्", "Cancel": "रद्द गर्नुहोस्", "View question paper": "प्रश्नपत्र हेर्नुहोस्", "Close": "बन्द गर्नुहोस्",
+    "Ask the office for a PIN to view this paper.": "यो प्रश्नपत्र हेर्न कार्यालयबाट PIN लिनुहोस्।",
     "History": "इतिहास", "Photo sent": "फोटो पठाइयो", "Send photos": "फोटो पठाउनुहोस्", "Send photos of your paper (up to 5 pages)": "आफ्नो प्रश्नपत्रको फोटो पठाउनुहोस् (बढीमा ५ पाना)", "Wrong PIN": "PIN मिलेन", "Ask the office to set your PIN.": "आफ्नो PIN का लागि कार्यालयमा भन्नुहोस्।",
     "Approve": "स्वीकृत", "Approved": "स्वीकृत भयो", "Needs correction": "सच्याउनुपर्ने", "Overdue": "म्याद नाघ्यो", "Due today": "आज अन्तिम दिन",
     "Today’s papers": "आजका प्रश्नपत्र", "Tomorrow’s papers": "भोलिका प्रश्नपत्र", "Next exam day": "अर्को परीक्षा दिन",

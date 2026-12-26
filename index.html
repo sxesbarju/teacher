@@ -21,6 +21,8 @@
 <p id="msg" role="status">Loading statuses…</p>
 </main>
 <div id="pop" class="pop" role="dialog" aria-modal="true" aria-labelledby="popName" hidden><div class="card"><span class="crest" aria-hidden="true">SX<img src="logo.png" alt="" onerror="this.remove()"></span><small>Welcome</small><h2 id="popName"></h2><p id="popInfo"></p><button id="go">See my status</button></div></div>
+<div id="pinBox" class="pop" role="dialog" aria-modal="true" aria-labelledby="pinName" hidden><form id="pinForm" class="card"><h2 id="pinName"></h2><label for="pinInput">Enter your PIN</label><input id="pinInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required><p id="pinError" role="alert"></p><button>Sign in</button><button type="button" id="pinCancel">Cancel</button></form></div>
+<div id="pdfView" hidden><div class="bar2"><strong id="pdfTitle"></strong><button id="pdfClose">Close</button></div><div id="pdfPages"></div></div>
 <footer>Question paper status system</footer>
 <script src="data.js"></script><script src="app.js"></script><script src="main.js"></script><script src="i18n.js"></script>
 </body></html>

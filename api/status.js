@@ -10,6 +10,18 @@ async function redis(token, ...cmd) {
   return (await r.json()).result;
 }
 const paperKey = exam => exam === FIRST ? "sxes:2083:term3" : "sxes:exam:" + exam;
+// Checks a PIN; ten wrong tries lock that name for 15 minutes.
+async function checkPin(name, pin) {
+  const run = (...cmd) => redis(process.env.KV_REST_API_TOKEN, ...cmd);
+  const fails = "sxes:pinfail:" + name;
+  if (Number(await run("GET", fails)) >= 10) return [429, "Too many wrong PINs. Try after 15 minutes."];
+  const saved = await run("HGET", "sxes:pins", name);
+  if (!saved) return null; // no PIN set: the name alone signs in
+  if (crypto.timingSafeEqual(hash(pin), hash(saved))) return null;
+  await run("INCR", fails);
+  await run("EXPIRE", fails, 900);
+  return [401, "Wrong PIN"];
+}
 async function read(req, res) {
   const token = process.env.KV_REST_API_READ_ONLY_TOKEN;
   const pairs = async key => {
@@ -19,17 +31,33 @@ async function read(req, res) {
   };
   const parsed = async key => Object.fromEntries(Object.entries(await pairs(key)).map(([k, v]) => [k, JSON.parse(v)]));
   const exam = (await redis(token, "GET", "sxes:exam")) || FIRST;
+  const roles = await pairs("sxes:people");
+  const pins = await pairs("sxes:pins");
+  const base = { exam, people: Object.entries(roles).map(([name, role]) => ({ name, role, hasPin: !!pins[name] })) };
+  let name = "";
+  try { name = decodeURIComponent(req.headers["x-name"] || ""); } catch {}
+  // Without a correct PIN only the list of names is sent.
+  if (!name) return res.status(200).json({ ...base, signedIn: false });
+  const problem = roles[name] ? await checkPin(name, req.headers["x-pin"] || "") : [403, "This name is no longer in the list."];
+  if (problem) return res.status(200).json({ ...base, signedIn: false, error: problem[1] });
+  const papers = await parsed(paperKey(exam));
+  // Question papers are shown only to names protected by a PIN.
+  const allowed = id => !!pins[name] && [3, 4].includes(papers[id]?.s) && (roles[name] !== "Teacher" || papers[id].teacher === name);
+  const pdfs = Object.fromEntries(Object.entries(await parsed("sxes:pdfs:" + exam)).filter(([id]) => allowed(id)));
+  const wanted = req.query?.pdf;
+  if (wanted) {
+    const part = Number(req.query.part);
+    if (!Object.hasOwn(pdfs, wanted) || !Number.isInteger(part) || part < 0 || part >= pdfs[wanted].parts) return res.status(403).json({ error: "You cannot view this paper." });
+    return res.status(200).json({ data: await redis(token, "GET", `sxes:pdf:${exam}:${wanted}:${part}`) });
+  }
   res.status(200).json({
-    exam,
-    papers: await parsed(paperKey(exam)),
-    people: Object.entries(await pairs("sxes:people")).map(([name, role]) => ({ name, role })),
+    ...base, signedIn: true, papers, pdfs,
+    subjects: JSON.parse((await redis(token, "GET", "sxes:subjects:" + exam)) || "{}"),
     deadline: (await redis(token, "GET", "sxes:deadline:" + exam)) || "",
     marks: (await redis(token, "GET", "sxes:marks:" + exam)) || "",
-    // 29 January 2027 is 15 Magh 2083, the result date printed in the 3rd terminal routine.
     result: (await redis(token, "GET", "sxes:result:" + exam)) || (exam === FIRST ? "2027-01-29" : ""),
-    reviews: await parsed("sxes:review:" + exam),
-    subjects: JSON.parse((await redis(token, "GET", "sxes:subjects:" + exam)) || "{}"),
     calendar: JSON.parse((await redis(token, "GET", "sxes:calendar")) || "null") || CALENDAR,
+    reviews: await parsed("sxes:review:" + exam),
     photos: await parsed("sxes:photos:" + exam),
     log: await parsed("sxes:log:" + exam)
   });
@@ -38,16 +66,8 @@ async function write(req, res) {
   const run = (...cmd) => redis(process.env.KV_REST_API_TOKEN, ...cmd);
   const { type, id, by, pin, exam, ok, note = "", page, image } = req.body || {};
   if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(id) || typeof by !== "string" || !by) return res.status(400).json({ error: "Invalid data" });
-  // Ten wrong PINs lock that name for 15 minutes.
-  const fails = "sxes:pinfail:" + by;
-  if (Number(await run("GET", fails)) >= 10) return res.status(429).json({ error: "Too many wrong PINs. Try after 15 minutes." });
-  const saved = await run("HGET", "sxes:pins", by);
-  if (!saved) return res.status(403).json({ error: "Ask the office to set your PIN." });
-  if (!crypto.timingSafeEqual(hash(pin), hash(saved))) {
-    await run("INCR", fails);
-    await run("EXPIRE", fails, 900);
-    return res.status(401).json({ error: "Wrong PIN" });
-  }
+  const problem = await checkPin(by, pin);
+  if (problem) return res.status(problem[0]).json({ error: problem[1] });
   const current = (await run("GET", "sxes:exam")) || FIRST;
   const row = JSON.parse((await run("HGET", paperKey(current), id)) || "{}");
   if (exam !== current || row.teacher !== by) return res.status(409).json({ error: "This paper changed. Refresh the page." });
@@ -67,6 +87,13 @@ async function write(req, res) {
   if (page === 0) {
     const events = JSON.parse((await run("HGET", "sxes:log:" + current, id)) || "[]");
     await run("HSET", "sxes:log:" + current, id, JSON.stringify([...events, { s: "photo", at: meta.at }].slice(-20)));
+  }
+  // The first photo of a paper marks it as received.
+  if (!row.s) {
+    const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kathmandu" });
+    await run("HSET", paperKey(current), id, JSON.stringify({ ...row, s: 1, date }));
+    const events = JSON.parse((await run("HGET", "sxes:log:" + current, id)) || "[]");
+    await run("HSET", "sxes:log:" + current, id, JSON.stringify([...events, { s: 1, at: meta.at }].slice(-20)));
   }
   res.status(200).json(meta);
 }
