@@ -98,6 +98,10 @@ async function load() {
       loaded = true;
       return result.error || "Sign in";
     }
+    const me = people.find(p => p.name === auth.name);
+    const changed = !chosen || person.role !== me.role;
+    person = me;
+    chosen = me.name;
     data = result.papers;
     ({ reviews, deadline, photos, log, pdfs } = result);
     dates = { marks: result.marks, result: result.result };
@@ -105,14 +109,11 @@ async function load() {
     applySubjects(result.subjects);
     $("time").textContent = "Checked at " + new Date().toLocaleTimeString();
     $("msg").textContent = "";
-    const me = people.find(p => p.name === auth.name);
-    const changed = !chosen || person.role !== me.role;
-    person = me;
-    chosen = me.name;
     if (changed) openApp(); else paint();
     loaded = true;
     return "";
-  } catch {
+  } catch (error) {
+    console.error(error);
     $("msg").textContent = "Statuses could not load. Check your internet connection.";
   }
 }
