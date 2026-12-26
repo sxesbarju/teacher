@@ -28,6 +28,7 @@ async function read(req, res) {
     // 29 January 2027 is 15 Magh 2083, the result date printed in the 3rd terminal routine.
     result: (await redis(token, "GET", "sxes:result:" + exam)) || (exam === FIRST ? "2027-01-29" : ""),
     reviews: await parsed("sxes:review:" + exam),
+    subjects: JSON.parse((await redis(token, "GET", "sxes:subjects:" + exam)) || "{}"),
     calendar: JSON.parse((await redis(token, "GET", "sxes:calendar")) || "null") || CALENDAR,
     photos: await parsed("sxes:photos:" + exam),
     log: await parsed("sxes:log:" + exam)
@@ -36,7 +37,7 @@ async function read(req, res) {
 async function write(req, res) {
   const run = (...cmd) => redis(process.env.KV_REST_API_TOKEN, ...cmd);
   const { type, id, by, pin, exam, ok, note = "", page, image } = req.body || {};
-  if (!/^c[0-8]-d[0-6]$/.test(id) || typeof by !== "string" || !by) return res.status(400).json({ error: "Invalid data" });
+  if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(id) || typeof by !== "string" || !by) return res.status(400).json({ error: "Invalid data" });
   // Ten wrong PINs lock that name for 15 minutes.
   const fails = "sxes:pinfail:" + by;
   if (Number(await run("GET", fails)) >= 10) return res.status(429).json({ error: "Too many wrong PINs. Try after 15 minutes." });

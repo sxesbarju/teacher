@@ -8,16 +8,37 @@ try { myName = localStorage.getItem("teacher") || ""; } catch {}
 const statusOf = p => ST[data[p.id]?.s] ? data[p.id].s : 0;
 const shown = () => papers.filter(p => !p.node.hidden);
 function toggle(key, value) { view[key] = view[key] === value ? "" : value; paint(); }
-function build(extend) {
+// The routine in data.js, with the admin's changes on top. Ids never move, so statuses stay attached.
+let subjects = {}, extendPaper;
+function subjectList() {
+  const all = {};
+  ROUTINE.forEach((row, c) => row.forEach((name, day) => { if (name) all[`c${c}-d${day}`] = { name, day }; }));
+  return Object.entries({ ...all, ...subjects }).filter(([, s]) => s);
+}
+function makePapers() {
+  papers.length = 0;
+  const list = subjectList();
   CLASSES.forEach((cls, c) => {
-    ROUTINE[c].forEach((subject, i) => {
-      if (!subject) return;
-      const p = { id: `c${c}-d${i}`, cls, subject, day: i, node: el("article", "card paper"), info: el("small"), badge: el("span", "badge"), steps: el("div", "steps") };
+    list.filter(([id]) => id.startsWith(`c${c}-`)).sort((a, b) => a[1].day - b[1].day).forEach(([id, { name: subject, day: i }]) => {
+      const p = { id, cls, subject, day: i, node: el("article", "card paper"), info: el("small"), badge: el("span", "badge"), steps: el("div", "steps") };
       for (let n = 0; n < 4; n++) p.steps.append(el("i"));
-      p.node.append(el("strong", "", `${subject}`), el("small", "", cls), el("small", "when", `Exam on ${DAYS[i]}`), p.info, p.badge, p.steps);
-      if (extend) extend(p);
+      p.node.append(el("strong", "", subject), el("small", "", cls), el("small", "when", `Exam on ${DAYS[i]}`), p.info, p.badge, p.steps);
+      if (extendPaper) extendPaper(p);
       papers.push(p);
     });
+  });
+}
+function applySubjects(next = {}) {
+  if (JSON.stringify(next) === JSON.stringify(subjects)) return false;
+  subjects = next;
+  makePapers();
+  arrange();
+  return true;
+}
+function build(extend) {
+  extendPaper = extend;
+  makePapers();
+  CLASSES.forEach((cls, c) => {
     const tile = el("button", "tile"), bar = el("progress"), count = el("small");
     tile.append(el("span", "", cls), bar, count);
     tile.onclick = () => toggle("cls", cls);

@@ -65,6 +65,7 @@ async function load() {
     ({ reviews, deadline, exam, photos, log } = result);
     dates = { marks: result.marks, result: result.result };
     showCalendar(result.calendar);
+    applySubjects(result.subjects);
     people = result.people.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.replace(TITLES, "").localeCompare(b.name.replace(TITLES, "")));
     $("time").textContent = "Checked at " + new Date().toLocaleTimeString();
     const me = chosen && people.find(p => p.name === chosen);
