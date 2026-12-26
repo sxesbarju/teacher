@@ -78,3 +78,7 @@ footer{text-align:center;color:var(--mute);font-size:.8rem;padding:0 16px calc(9
 .crest{position:relative;overflow:hidden}
 .crest img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
 .noroutine :is(.when,.seg,.hero>div:last-child){display:none}
+.crest{width:76px;height:76px;border-radius:50%;background:#fff}
+.crest img{padding:2px}
+.pop .crest{width:120px;height:120px}
+.crest img{padding:0}
